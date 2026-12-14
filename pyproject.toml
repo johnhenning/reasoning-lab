@@ -34,7 +34,7 @@ models = [
 ]
 
 [tool.setuptools.package-data]
-reasoning_lab = ["Decision.swift", "include/reasoning_lab/*.hpp", "*.pyi"]
+reasoning_lab = ["Decision.swift", "Instructions.swift", "include/reasoning_lab/*.hpp", "*.pyi"]
 
 [tool.uv]
 cache-keys = [{file = "pyproject.toml"}, {file = "setup.py"}, {file = "src/*.cpp"}, {file = "src/reasoning_lab/include/reasoning_lab/*.hpp"}]
