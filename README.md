@@ -154,3 +154,42 @@ Keep credentials outside the workspace. API requests can incur charges after
 available credits run out. Only the selected provider receives the compact
 numeric observations. The model snapshot contains the public identifier,
 call counts, limit, status and cumulative token counters for replay.
+
+## Typed decision endpoints
+
+Install the optional `models` extra with `uv sync --locked --extra models`.
+Use `ModelPolicy.decision(provider, name=None, *, base_url=None, max_calls=4)`
+as a context manager and pass the resulting policy to the agent. Each model
+request contains one choice between `hold` and `replan`. The adapter sends the
+same numeric observations as the other model policies. Each decision has one
+request attempt and a 20 second timeout.
+
+| Provider | Default model | Configuration |
+| --- | --- | --- |
+| `system-one` | `clm-latest` | Supply an explicit HTTP loopback URL and select a model already served there. |
+| `typesafe` | `jev-latest` | `TYPESAFE_API_KEY` |
+| `openai-decisions` | `gpt-6-luna` | `OPENAI_API_KEY` |
+| `google-decisions` | `gemini-decision-1` | `GOOGLE_API_KEY` |
+
+For local simulation, use `base_url="http://127.0.0.1:11434"` if your service
+listens there. The accepted hosts are `127.0.0.1` and `[::1]` with a port and
+optional `/v1` suffix. Requests go to `POST /v1/systemone`. The adapter ignores
+proxy settings and System One credentials and does not follow redirects. Use
+a trusted local server with its own model weights if local execution matters.
+The adapter cannot control how a server processes or forwards requests.
+
+Each hosted provider requires its own API key and can incur charges. Hosted
+destinations are fixed. OpenAI Decisions uses a separate API from ChatGPT
+plan usage. The provider and model remain explicit even if a request fails.
+
+After a successful decision, `snapshot()` adds a one-based `call_index` and
+the provider's `probabilities` and `confidence` when supplied. The two action
+probabilities must each be in [0, 1] and sum to one within 0.000001.
+Only associate these fields with the frame in which the call occurred.
+Subsequent failures and budget exhaustion clear the fields. A provider's
+confidence can differ from the chosen action's probability. Neither measures
+collision risk. Calibration needs a separate evaluation against outcomes.
+
+Run `uv run --locked pytest -q tests/test_decisions.py` for offline SDK checks.
+These use simulated HTTP responses and cannot establish hosted availability,
+model accuracy, inference speed or account access.

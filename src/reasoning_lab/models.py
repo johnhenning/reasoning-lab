@@ -5,15 +5,19 @@ import json
 import math
 import os
 import re
+from collections.abc import Callable
+from copy import deepcopy
 from typing import Any, Literal, Self
 
 import httpx2
 from pydantic import BaseModel, ConfigDict
 from pydantic_ai import Agent, NativeOutput, ToolOutput
 from pydantic_ai.models import Model
+from pydantic_ai.models.decision import DecisionModel
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.usage import RunUsage, UsageLimits
 
+from . import decisions
 from .agent import PolicyBudgetExhausted
 
 _OPTIONS = ("hold", "replan")
@@ -90,7 +94,14 @@ class ModelPolicy:
     ) -> None:
         if not isinstance(model, Model):
             raise TypeError("Pass an initialized Pydantic AI Model")
-        if provider not in ("openai", "anthropic", "chatgpt", "injected", "test"):
+        if provider not in (
+            "openai",
+            "anthropic",
+            "chatgpt",
+            "injected",
+            "test",
+            *decisions.DEFAULTS,
+        ):
             raise ValueError("Unsupported provider label")
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,95}", name):
             raise ValueError("Expected a short model identifier")
@@ -111,6 +122,13 @@ class ModelPolicy:
         self._runner = asyncio.Runner()
         self._client: Any = None
         self._closed = False
+        self._http: httpx2.AsyncClient | None = None
+        self._sync_close: Callable[[], None] | None = None
+        self._details: dict[str, Any] = {}
+        self._decisions = isinstance(model, DecisionModel)
+        settings = (
+            ModelSettings(max_retries=0) if self._decisions else ModelSettings(max_tokens=512)
+        )
         # ChatGPT plan requests must stream and cannot set max_output_tokens.
         # Use native structured output there, without any function or hosted tools.
         self._agent = Agent[object, Choice](
@@ -118,10 +136,40 @@ class ModelPolicy:
             output_type=NativeOutput(Choice)
             if provider == "chatgpt"
             else ToolOutput(Choice, name="choose_route"),
-            model_settings=None if provider == "chatgpt" else ModelSettings(max_tokens=512),
+            model_settings=None
+            if provider == "chatgpt" or model.system == "system-one"
+            else settings,
             instructions=_INSTRUCTIONS,
             retries=0,
         )
+
+    @classmethod
+    def decision(
+        cls,
+        provider: str,
+        name: str | None = None,
+        *,
+        base_url: str | None = None,
+        max_calls: int = 4,
+    ) -> Self:
+        """Select a local System One endpoint or an explicitly billed decision API."""
+        if provider not in decisions.DEFAULTS:
+            raise ValueError("Unknown decision provider")
+        selected = decisions.DEFAULTS[provider] if name is None else name
+        http = httpx2.AsyncClient(trust_env=False, follow_redirects=False, timeout=20)
+        try:
+            model = decisions.build(provider, selected, base_url, http)
+            policy = cls(model, provider=provider, name=selected, max_calls=max_calls)
+        except BaseException:
+            asyncio.run(http.aclose())
+            raise
+        if provider == "google-decisions":
+            from pydantic_ai.models.google_decisions import GoogleDecisionsModel
+
+            assert isinstance(model, GoogleDecisionsModel)
+            policy._sync_close = model.client.close
+        policy._http = http
+        return policy
 
     @classmethod
     def api(
@@ -180,9 +228,11 @@ class ModelPolicy:
             status=self._status,
             input_tokens=self._input,
             output_tokens=self._output,
+            **deepcopy(self._details),
         )
 
     def __call__(self, evidence: dict[str, Any], options: tuple[str, ...]) -> str:
+        self._details = {}
         if self._closed or self._status == "failed":
             raise RuntimeError("Model is disabled for this episode")
         if options != _OPTIONS or evidence.get("route") != "detour":
@@ -204,6 +254,8 @@ class ModelPolicy:
                     infer_name=False,
                 )
             )
+            if self._decisions:
+                self._details = decisions.metadata(result.response.provider_details, self._calls)
         except Exception:
             raise RuntimeError("Model failed to return one valid action") from None
         finally:
@@ -224,7 +276,11 @@ class ModelPolicy:
             return
         self._closed = True
         try:
+            if self._http is not None:
+                self._runner.run(self._http.aclose())
             if self._client is not None:
                 self._runner.run(self._client.close())
         finally:
             self._runner.close()
+            if self._sync_close:
+                self._sync_close()
