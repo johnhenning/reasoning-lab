@@ -12,7 +12,7 @@ admits only `hold` and `replan`. The agent validates the choice again and
 retains control of localization, waiting limits, yields and completion.
 
 At most four model requests are permitted per episode, each with a 20 second
-timeout. Invalid output and process errors disable subsequent requests. The
+timeout. Once the four calls are spent, lookahead takes over and records the switch in the decision reason. Invalid output and process errors disable subsequent requests. The
 agent records a policy failure and holds on failed requests. Its deterministic
 recovery rules still apply when waiting expires. Inspect recorded actions
 instead of assuming model generation will repeat across OS versions.

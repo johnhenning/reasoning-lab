@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from .agent import PolicyBudgetExhausted
+
 _SCRIPT = Path(__file__).with_name("Decision.swift")
 _ACTIONS = ("hold", "replan")
 
@@ -22,11 +24,11 @@ def _run(payload: str | None) -> str:
             text=True,
             timeout=20,
         )
+        return reply.stdout.strip()
     except (OSError, subprocess.SubprocessError) as exc:
         raise RuntimeError(
             "On-device decision unavailable. Check Swift and Apple Intelligence"
         ) from exc
-    return reply.stdout.strip()
 
 
 class ApplePolicy:
@@ -42,7 +44,7 @@ class ApplePolicy:
         if self.failed or options != _ACTIONS or evidence.get("route") != "detour":
             raise ValueError("Expected an open detour choice")
         if self.calls >= 4:
-            raise RuntimeError("Model call budget exhausted")
+            raise PolicyBudgetExhausted("Model call budget exhausted")
         # The model never sees free-form instructions, run IDs or simulator truth.
         payload = json.dumps(
             {
