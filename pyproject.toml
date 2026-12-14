@@ -26,3 +26,6 @@ python-version = "3.14"
 
 [project.scripts]
 reasoning-lab = "reasoning_lab.methods:main"
+
+[tool.setuptools.package-data]
+reasoning_lab = ["Decision.swift"]

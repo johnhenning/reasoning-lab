@@ -51,6 +51,10 @@ def _inspect_route(route: str, committed: bool) -> tuple[str, str] | None:
     return "follow", "Follow local waypoint"
 
 
+class PolicyBudgetExhausted(RuntimeError):
+    """A bounded policy ran out of calls. Resume local lookahead."""
+
+
 class DecisionAgent:
     """Use one instance per episode. The caller stores each step result with its frame."""
 
@@ -172,6 +176,8 @@ class DecisionAgent:
             return min(costs, key=costs.__getitem__), "Minimum expected delay"
         try:
             choice = self._policy(deepcopy(evidence), ("hold", "replan"))
+        except PolicyBudgetExhausted:
+            return min(costs, key=costs.__getitem__), "Policy budget exhausted, using lookahead"
         except Exception:
             return "hold", "Policy failed"
         if type(choice) is not str or choice not in costs:

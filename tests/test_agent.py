@@ -104,3 +104,14 @@ def test_response_to_tick_cost_and_budget() -> None:
     for trial in (cheap, costly, short):
         assert trial["metrics"]["success"] == 1
         assert len(trial["trace"]) == len(trial["actions"])
+
+
+def test_exhausted_policy_falls_back_to_local_search() -> None:
+    from reasoning_lab.agent import PolicyBudgetExhausted
+
+    def spent(evidence: Record, options: tuple[str, ...]) -> str:
+        raise PolicyBudgetExhausted()
+
+    agent = DecisionAgent(policy=spent)
+    assert [step(agent, i)["action"] for i in range(3)] == ["hold", "hold", "replan"]
+    assert "lookahead" in step(DecisionAgent(policy=spent), 0)["reason"]
