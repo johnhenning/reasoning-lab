@@ -70,8 +70,14 @@ NAVIGATION = sequence(
 )
 
 
-def decide(*, localized: bool, blocked: bool | None) -> str:
+def decide(*, localized: bool, blocked: bool | None, backend: str = "cpp") -> str:
     """Evaluate the default navigation tree for one unfinished goal."""
+    if backend == "cpp":
+        from ._native import decide as native_decide
+
+        return native_decide(localized, blocked)
+    if backend != "python":
+        raise ValueError("Expected cpp or python backend")
     return NAVIGATION(Facts(localized=localized, blocked=blocked, arrived=False)).action
 
 

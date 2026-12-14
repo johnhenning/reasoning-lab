@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=74", "pybind11==3.0.1"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -34,4 +34,7 @@ models = [
 ]
 
 [tool.setuptools.package-data]
-reasoning_lab = ["Decision.swift"]
+reasoning_lab = ["Decision.swift", "include/reasoning_lab/*.hpp", "*.pyi"]
+
+[tool.uv]
+cache-keys = [{file = "pyproject.toml"}, {file = "setup.py"}, {file = "src/*.cpp"}, {file = "src/reasoning_lab/include/reasoning_lab/*.hpp"}]

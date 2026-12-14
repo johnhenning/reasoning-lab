@@ -228,3 +228,27 @@ including serialization and transport. Warmup, construction, client teardown
 and report writing are separate from timed calls. The 30 Hz count tests a
 33.33 ms budget for that operation alone. Run supervised MuJoCo episodes
 to assess closed-loop effects.
+
+## Classical decision backends
+
+Source builds require a C++20 compiler. `DecisionAgent(backend="cpp")` and
+`decide(localized=True, blocked=None, backend="cpp")` use the default
+[compiled lookahead and one-shot rules](src/reasoning_lab/include/reasoning_lab/lookahead.hpp).
+Set `backend="python"` on either API to select its original implementation.
+The lookahead uses the same discrete duration prior, reserves the final
+request for detouring and places replanning first to resolve equal costs.
+The native header is also included in the wheel.
+
+Python still owns episode state, route and sensor checks, the decision trace,
+custom behavior trees, and injected policies. Hosted model requests remain in
+Python. Choosing a classical backend alone never sends a model request.
+
+Run the differential checks against the original Python implementations and
+compile the standalone header test from the checkout.
+
+```sh
+uv run --locked pytest -q tests/test_native.py
+mkdir -p reports
+c++ -std=c++20 -ffp-contract=off -Isrc/reasoning_lab/include tests/lookahead.cpp -o reports/lookahead
+reports/lookahead
+```

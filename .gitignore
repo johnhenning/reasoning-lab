@@ -19,3 +19,4 @@ mlruns/
 *.onnx
 *.safetensors
 .DS_Store
+*.so
