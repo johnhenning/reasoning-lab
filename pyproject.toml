@@ -29,7 +29,7 @@ reasoning-lab = "reasoning_lab.methods:main"
 
 [project.optional-dependencies]
 models = [
-    "pydantic-ai-slim[anthropic,openai]>=2.81,<3",
+    "pydantic-ai-slim[anthropic,google,openai,typesafe]>=2.81,<3",
     "pyjwt[crypto]>=2.10.1,<3",
 ]
 
