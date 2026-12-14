@@ -49,3 +49,24 @@ Use stateless nodes. Each tick starts at the root. Success means arrival,
 failure means abort, and running must name an action. Every running request
 except `continue` consumes recovery budget. The caller interprets actions and
 records transitions. No commands are dispatched.
+
+## Compare simulated recovery policies
+
+```sh
+uv run --locked reasoning-lab methods
+uv run --locked reasoning-lab compare --methods reactive wait patient --seed 17
+```
+
+The seed sets blockage durations at 24 successive goals, measured from the
+first attempt at each leg. Policies see only the current blocked flag. Travel
+and arrival confirmation take one tick each. The reactive tree immediately
+takes a detour when blocked. The waiting tree holds for clearance. The patient
+tree waits up to two ticks before requesting a detour. Each detour succeeds
+and costs five additional ticks. Localization is perfect. One tick is 100 ms.
+
+Change these defaults via `--config options.json` containing e.g.
+`{"patience": 2, "detour_ticks": 5, "budget": 12}` (integers from 1 to 60).
+Every wait or replan consumes a recovery request. Detour travel itself uses
+no recovery requests. Compare success and completed goals first since an
+early abort can reduce elapsed time. Outputs include the generated durations
+and action sequence. These simulated choices never dispatch commands.
