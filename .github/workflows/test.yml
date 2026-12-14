@@ -22,3 +22,7 @@ jobs:
       - run: uv run --no-sync pyrefly check
       - run: uv run --no-sync pytest -q
       - run: uv build --wheel
+      - name: Check standalone C++20 lookahead
+        run: |
+          c++ -std=c++20 -ffp-contract=off -Isrc/reasoning_lab/include tests/lookahead.cpp -o "$RUNNER_TEMP/lookahead"
+          "$RUNNER_TEMP/lookahead"

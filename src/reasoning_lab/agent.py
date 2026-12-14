@@ -62,6 +62,7 @@ class DecisionAgent:
         self,
         *,
         policy: Policy | None = None,
+        backend: str = "cpp",
         policy_name: str = "local-model",
         detour_ticks: int = 5,
         budget: int = 12,
@@ -72,6 +73,14 @@ class DecisionAgent:
             not callable(policy) or not isinstance(policy_name, str) or not policy_name.strip()
         ):
             raise ValueError("Expected a named policy")
+        if backend == "cpp":
+            from ._native import costs
+
+            self._costs = costs
+        elif backend == "python":
+            self._costs = _costs
+        else:
+            raise ValueError("Expected cpp or python backend")
         self._policy = policy
         self._name = policy_name if policy is not None else "lookahead"
         self._detour = detour_ticks
@@ -149,7 +158,7 @@ class DecisionAgent:
         if directive := health or plan:
             action, reason = directive
         else:
-            costs = _costs(waited, self._horizon, self._detour)
+            costs = self._costs(waited, self._horizon, self._detour)
             evidence["costs"] = costs
             tools.append(dict(name="blockage_lookahead", costs=costs, horizon=self._horizon))
             action, reason = self._choose(evidence, costs)
