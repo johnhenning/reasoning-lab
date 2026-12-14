@@ -115,3 +115,42 @@ the evidence and the tuple of allowed choices, once per undecided detour.
 It returns hold or replan. Other responses and exceptions produce a hold.
 Use a bounded provider since calls are synchronous. The agent has no
 network or actuator interface.
+
+## Swap Python model providers
+
+Use a separate `ModelPolicy` per unpaced simulation episode. The optional
+`models` dependency installs [Pydantic AI](https://pydantic.dev/docs/ai/models/overview/)
+with the OpenAI and Anthropic Python SDKs. The [RoboLab example](https://github.com/johnhenning/robotics-lab/blob/main/examples/model_mission.py)
+installs the model dependencies from its script lock. Its default test model
+always chooses the alternate waypoint. It makes no inference requests.
+
+The model receives only the two estimated costs, distance remaining and
+elapsed wait ticks. Its structured response can select `hold` or `replan`.
+The local agent checks those actions against the current detour. The simulator
+still owns the goal, planner, delay and final command gate. Model calls are
+synchronous and restricted to offline simulation. Each policy has a four-call
+ceiling and 20 second timeout per decision by default. After exhaustion local
+lookahead takes over. On an invalid reply or timeout the agent requests a hold
+and the policy disables further inference for the episode. The local recovery
+budget still applies. Use the context manager to close its event loop.
+The caller owns the client of a custom injected model.
+
+| Entry point | Access and usage |
+|---|---|
+| `ModelPolicy(model, name=...)` | Inject any initialized Pydantic AI model supporting tool output. Use a public model identifier because recordings include it. |
+| `ModelPolicy.chatgpt()` | Local POSIX host with a browser. Uses [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) for eligible plan usage. The browser must reach this machine's loopback address. Selects an available Sol model when possible, otherwise the first visible model. Pass a catalog name to request a specific model. |
+| `ModelPolicy.api("openai", name)` | Explicit API usage charged to the account for `OPENAI_API_KEY`. |
+| `ModelPolicy.api("anthropic", name)` | Explicit API usage charged to the account for `ANTHROPIC_API_KEY`. Eligible [Claude plan credits](https://support.claude.com/en/articles/17154008) must first be linked to the correct Console organization. |
+
+The ChatGPT flow opens your system browser and waits up to three minutes.
+Only registration metadata and a hash of the account identifier persist in
+`~/.config/robolab/chatgpt.json`. Credentials remain in memory for this
+process. The app checks the account binding, signature and plan scope,
+then uses streaming Responses with storage off. It never falls back to an
+API key. Closing the process does not revoke the client registration.
+Use ChatGPT's account settings to manage the authorization.
+
+Keep credentials outside the workspace. API requests can incur charges after
+available credits run out. Only the selected provider receives the compact
+numeric observations. The model snapshot contains the public identifier,
+call counts, limit, status and cumulative token counters for replay.
