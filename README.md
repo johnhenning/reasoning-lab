@@ -17,7 +17,7 @@ uv run --no-sync pytest -q
 uv build --wheel
 ```
 
-Import `reasoning_lab` from Python 3.12. See [the executable examples](tests/test_baseline.py).
+Import `reasoning_lab` from Python 3.14. See [the executable examples](tests/test_baseline.py).
 The [integration project](https://github.com/johnhenning/robotics-lab) coordinates
 the stack. Keep the package usable without sibling checkouts. Research use only.
 
