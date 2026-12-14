@@ -23,14 +23,10 @@ the stack. Keep the package usable without sibling checkouts. Research use only.
 
 ## Reactive simulated tasks
 
-```python
-from reasoning_lab import NavigationTask
+[View the example](examples/guide/tasks.py)
 
-task = NavigationTask(["pickup", "dock"], max_recovery_ticks=30)
-print(task.tick(0, localized=True, blocked=None))  # observe
-print(task.tick(33_333_333, localized=True, blocked=False))  # continue
-print(task.tick(66_666_667, localized=True, blocked=False, reached="pickup"))
-print(task.target)  # dock
+```sh
+uv run --locked examples/guide/tasks.py
 ```
 
 Supply increasing nanosecond timestamps from one simulation clock. Use a
