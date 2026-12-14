@@ -54,7 +54,7 @@ records transitions. No commands are dispatched.
 
 ```sh
 uv run --locked reasoning-lab methods
-uv run --locked reasoning-lab compare --methods reactive wait patient --seed 17
+uv run --locked reasoning-lab compare --methods reactive wait patient agent --seed 17
 ```
 
 The seed sets blockage durations at 24 successive goals, measured from the
@@ -70,3 +70,48 @@ Every wait or replan consumes a recovery request. Detour travel itself uses
 no recovery requests. Compare success and completed goals first since an
 early abort can reduce elapsed time. Outputs include the generated durations
 and action sequence. These simulated choices never dispatch commands.
+
+## Bounded decision agent
+
+```sh
+uv run --locked reasoning-lab run --method agent --seed 41 --output reports/agent-41.json
+uv run --locked examples/guide/agent.py
+```
+
+Inspect `runs[0].details.trace` in the fresh output file. Each decision
+includes the goal, current observation, allowed actions, tool outputs,
+policy name, selected action and feedback from the preceding tick.
+The task translates hold to wait, follow to continue and complete to
+advance or final completion. Simulated travel during a detour has no
+observations, so successive decision ticks can be more than one apart.
+The fixture represents each leg as one metre with a single binary sensor.
+
+The local policy uses finite-horizon dynamic programming. Given an observed
+blockage, its prior assigns equal mass to durations of 1, 2, 4, 8 and 12
+ticks. It never receives the sampled duration. At each possible wait age
+it discards durations already ruled out. Waiting costs one tick plus the
+probability of remaining blocked times the best future delay. Replanning
+costs `detour_ticks`. The search considers up to 12 waits, reserving one
+recovery request for a detour. Ties favour replanning. With the defaults
+it makes the same choices as the two-tick patient policy. Decrease the
+detour cost to one tick to see it switch to immediate replanning.
+These assumptions model the seeded fixture. Their suitability for other
+simulations needs separate evaluation.
+
+Create one `reasoning_lab.agent.DecisionAgent` per episode and save the
+return value of `step` with each frame. Supply strictly increasing ticks,
+world-frame estimated position and goal in metres, localization health,
+the current planner route and hazard ID, scan count and previous limiter
+reason. The fixed tools measure progress, check sensor health and inspect
+the current route. Lost localization requests relocalization. Empty scans
+and local yields force a hold. An arrival completes the target. Continue
+and clear-lane routes follow the planner. Replan means take the existing
+detour. A previous limiter veto reopens the detour decision. The caller
+retains the final local stop and velocity checks.
+
+[The standalone example](examples/guide/agent.py) injects a trusted local
+callable with `policy=` and `policy_name=`. It receives a private copy of
+the evidence and the tuple of allowed choices, once per undecided detour.
+It returns hold or replan. Other responses and exceptions produce a hold.
+Use a bounded provider since calls are synchronous. The agent has no
+network or actuator interface.
