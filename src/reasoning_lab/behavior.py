@@ -70,6 +70,11 @@ NAVIGATION = sequence(
 )
 
 
+def decide(*, localized: bool, blocked: bool | None) -> str:
+    """Evaluate the default navigation tree for one unfinished goal."""
+    return NAVIGATION(Facts(localized=localized, blocked=blocked, arrived=False)).action
+
+
 @dataclass(frozen=True, slots=True)
 class Transition:
     stamp_ns: int
