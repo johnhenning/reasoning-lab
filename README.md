@@ -193,3 +193,38 @@ collision risk. Calibration needs a separate evaluation against outcomes.
 Run `uv run --locked pytest -q tests/test_decisions.py` for offline SDK checks.
 These use simulated HTTP responses and cannot establish hosted availability,
 model accuracy, inference speed or account access.
+
+## Compare a decision endpoint with classical lookahead
+
+For a local System One server with Tev1 already installed and listening on
+port 11434, run from the reasoning-lab checkout
+
+```sh
+uv run examples/compare_decisions.py --model tev1:0.8b --output reports/tev1-41.json
+```
+
+Choose another installed model with `--model` or another loopback server
+with `--base-url`. The default seed is 41. Each report uses a fresh path.
+Hosted APIs require both the corresponding environment key and an explicit
+`--provider` plus `--allow-billed`. A complete sweep uses 135 requests
+including one warmup. A failure stops the sweep. Local fallback actions
+never count as successful decisions.
+
+The benchmark runs the unchanged lookahead agent on 64 blocked legs with
+eight recovery budgets and detour durations from one to eight ticks. It
+replays the 134 observations where holding and replanning are both allowed
+in a seeded shuffle. The model receives the two costs computed by the
+classical agent, distance and wait age. A match measures whether it chose
+the lower cost and broke ties in favor of replanning. Several decisions
+can come from one leg. Avoid treating them as independent missions.
+
+Read the per-action counts alongside the total. Always holding matches
+79 decisions and misses all 55 replans. The Brier score compares the
+reported hold probability to the reference action. Excess expected ticks
+use the reference cost estimates. Neither measure evaluates actual collision
+risk. The latency distribution uses a monotonic clock and nearest ranks.
+It compares the entire reference step with the extra Python model call,
+including serialization and transport. Warmup, construction, client teardown
+and report writing are separate from timed calls. The 30 Hz count tests a
+33.33 ms budget for that operation alone. Run supervised MuJoCo episodes
+to assess closed-loop effects.
