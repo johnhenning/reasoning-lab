@@ -6,6 +6,7 @@ from typing import Any
 
 from robolab_methods import Method, serve
 
+from .agent import DecisionAgent
 from .behavior import NAVIGATION, Facts, NavigationTask, Result
 
 
@@ -22,7 +23,29 @@ def _trial(policy: str, seed: int, config: dict[str, Any]) -> dict[str, Any]:
     durations = [rng.choice((0, 0, 1, 2, 4, 8, 12)) for _ in range(24)]
     waited = 0
 
+    agent = DecisionAgent(detour_ticks=detour, budget=budget) if policy == "agent" else None
+    trace = []
+
     def decide(facts: Facts) -> Result:
+        if agent is not None:
+            # This fixture observes one binary route sensor per decision.
+            event = agent.step(
+                tick=tick,
+                goal=(completed + 1, 0),
+                position=(completed + int(facts.arrived), 0),
+                localized=facts.localized,
+                route="arrived" if facts.arrived else ("detour" if facts.blocked else "continue"),
+                hazard=None,
+                scan_count=1,
+                previous_limit=None,
+            )
+            trace.append(event)
+            action = event["action"]
+            if action == "complete":
+                return Result("success")
+            return Result(
+                "running", {"hold": "wait", "replan": "replan", "follow": "continue"}[action]
+            )
         result = NAVIGATION(facts)
         if result.action == "replan" and (
             policy == "wait" or (policy == "patient" and waited < patience)
@@ -73,6 +96,7 @@ def _trial(policy: str, seed: int, config: dict[str, Any]) -> dict[str, Any]:
         },
         "blockage_ticks": durations,
         "actions": actions,
+        **({"trace": trace} if agent else {}),
     }
 
 
@@ -83,6 +107,7 @@ def methods() -> list[Method]:
             "wait", "Wait for clearance until the recovery budget expires", partial(_trial, "wait")
         ),
         Method("patient", "Wait briefly before taking a detour", partial(_trial, "patient")),
+        Method("agent", "Bounded wait versus detour lookahead", partial(_trial, "agent")),
     ]
 
 
