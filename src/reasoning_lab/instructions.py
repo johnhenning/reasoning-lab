@@ -30,17 +30,16 @@ def _apple(domain: str, text: str = "") -> str:
     if sys.platform != "darwin":
         raise RuntimeError("Apple instructions require macOS and Apple Intelligence")
     try:
-        result = subprocess.run(
+        return subprocess.run(
             ["/usr/bin/swift", str(_SCRIPT), domain],
             input=text + "\n",
             capture_output=True,
             check=True,
             text=True,
             timeout=30,
-        )
+        ).stdout.strip()
     except (OSError, subprocess.SubprocessError) as exc:
         raise RuntimeError("On-device instruction model unavailable") from exc
-    return result.stdout.strip()
 
 
 def apple_available() -> bool:
